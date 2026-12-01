@@ -460,6 +460,15 @@ export default function App() {
     return [...set].sort((a, b) => a.localeCompare(b));
   }, [ownerNotes]);
 
+  // Daftar bulan yang ada di data (terbaru di atas) untuk dropdown filter Bulan.
+  const ownerBulanOptions = useMemo(() => {
+    const NAMA_BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+    const set = new Set();
+    ownerNotes.forEach((n) => { const d = getSafeDate(n.tanggal); if (d.length >= 7) set.add(d.substring(0, 7)); });
+    if (ownerFilterBulan) set.add(ownerFilterBulan);
+    return [...set].sort().reverse().map((v) => ({ value: v, label: `${NAMA_BULAN[parseInt(v.substring(5, 7), 10) - 1] || v.substring(5, 7)} ${v.substring(0, 4)}` }));
+  }, [ownerNotes, ownerFilterBulan]);
+
   const filteredOwnerNotes = useMemo(() => {
     return ownerNotes.filter((n) => {
       const matchDate = !ownerFilterDate || getSafeDate(n.tanggal) === ownerFilterDate;
@@ -2100,40 +2109,50 @@ svg text{font-size:14px !important}
                 <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                   <div className="p-5 border-b border-slate-200 bg-slate-50 flex flex-wrap gap-4 items-end justify-between">
                     <h3 className="font-black text-lg">Riwayat Arus Kas</h3>
-                    <div className="flex flex-wrap gap-3">
-                      <div><label className="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Bulan</label><input type="month" value={ownerFilterBulan} onChange={(e) => { setOwnerFilterBulan(e.target.value); setOwnerFilterDate(""); }} className="border-2 border-slate-200 rounded-lg px-3 py-1.5 text-xs font-medium" /></div>
-                      <div><label className="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Tanggal</label><input type="date" value={ownerFilterDate} onChange={(e) => { setOwnerFilterDate(e.target.value); if (e.target.value) setOwnerFilterBulan(""); }} className="border-2 border-slate-200 rounded-lg px-3 py-1.5 text-xs font-medium" /></div>
-                      <div><label className="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Depot</label>
-                        <select value={ownerFilterCabang} onChange={(e) => setOwnerFilterCabang(e.target.value)} className="border-2 border-slate-200 rounded-lg px-3 py-1.5 text-xs font-medium">
-                          <option>Semua Cabang</option>{cabangList.map((c) => (<option key={c}>{c}</option>))}
-                        </select>
-                      </div>
-                      <div><label className="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Jenis</label>
-                        <select value={ownerFilterJenis} onChange={(e) => setOwnerFilterJenis(e.target.value)} className="border-2 border-slate-200 rounded-lg px-3 py-1.5 text-xs font-medium">
-                          <option value="semua">Semua</option><option value="masuk">Pemasukan</option><option value="keluar">Pengeluaran</option>
-                        </select>
-                      </div>
-                      <div><label className="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Kategori</label>
-                        <select value={ownerFilterKategori} onChange={(e) => setOwnerFilterKategori(e.target.value)} className="border-2 border-slate-200 rounded-lg px-3 py-1.5 text-xs font-medium">
-                          <option>Semua Kategori</option>{ownerKategoriOptions.map((k) => (<option key={k}>{k}</option>))}
-                        </select>
-                      </div>
+                    <div className="flex items-center gap-3 text-xs">
+                      <span className="text-slate-400 font-medium">{filteredOwnerNotes.length} dari {ownerNotes.length} catatan</span>
                       {(ownerFilterDate || ownerFilterBulan || ownerFilterCabang !== "Semua Cabang" || ownerFilterJenis !== "semua" || ownerFilterKategori !== "Semua Kategori") && (
-                        <button onClick={() => { setOwnerFilterDate(""); setOwnerFilterBulan(""); setOwnerFilterCabang("Semua Cabang"); setOwnerFilterJenis("semua"); setOwnerFilterKategori("Semua Kategori"); }} className="self-end text-xs font-bold text-slate-400 hover:text-red-500 px-2 py-1.5">Reset</button>
+                        <button onClick={() => { setOwnerFilterDate(""); setOwnerFilterBulan(""); setOwnerFilterCabang("Semua Cabang"); setOwnerFilterJenis("semua"); setOwnerFilterKategori("Semua Kategori"); }} className="font-bold text-red-500 hover:text-red-600 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg">Reset Filter</button>
                       )}
                     </div>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm text-left">
-                      <thead className="bg-slate-50 border-b border-slate-200">
+                      <thead className="bg-slate-50 border-b border-slate-200 align-top">
                         <tr className="text-[11px] uppercase tracking-wider text-slate-500">
-                          <th className="px-5 py-3 font-bold">Tanggal</th>
-                          <th className="px-5 py-3 font-bold">Depot</th>
-                          <th className="px-5 py-3 font-bold">Keterangan</th>
-                          <th className="px-5 py-3 font-bold">Jenis</th>
-                          <th className="px-5 py-3 font-bold">Kategori</th>
-                          <th className="px-5 py-3 font-bold">Jumlah</th>
-                          <th className="px-5 py-3"></th>
+                          <th className="px-5 pt-3 pb-1 font-bold">Tanggal</th>
+                          <th className="px-5 pt-3 pb-1 font-bold">Depot</th>
+                          <th className="px-5 pt-3 pb-1 font-bold">Keterangan</th>
+                          <th className="px-5 pt-3 pb-1 font-bold">Jenis</th>
+                          <th className="px-5 pt-3 pb-1 font-bold">Kategori</th>
+                          <th className="px-5 pt-3 pb-1 font-bold">Jumlah</th>
+                          <th className="px-5 pt-3 pb-1"></th>
+                        </tr>
+                        <tr>
+                          <th className="px-5 pb-3 min-w-[130px] space-y-1">
+                            <select value={ownerFilterBulan} onChange={(e) => { setOwnerFilterBulan(e.target.value); setOwnerFilterDate(""); }} className="w-full border border-slate-200 bg-white rounded-md px-2 py-1 text-[11px] font-medium normal-case tracking-normal text-slate-700 focus:outline-none focus:border-sky-400">
+                              <option value="">Semua Bulan</option>{ownerBulanOptions.map((b) => (<option key={b.value} value={b.value}>{b.label}</option>))}
+                            </select>
+                            <input type="date" value={ownerFilterDate} onChange={(e) => { setOwnerFilterDate(e.target.value); if (e.target.value) setOwnerFilterBulan(""); }} className="w-full border border-slate-200 bg-white rounded-md px-2 py-1 text-[11px] font-medium normal-case tracking-normal text-slate-700 focus:outline-none focus:border-sky-400" />
+                          </th>
+                          <th className="px-5 pb-3 min-w-[120px]">
+                            <select value={ownerFilterCabang} onChange={(e) => setOwnerFilterCabang(e.target.value)} className="w-full border border-slate-200 bg-white rounded-md px-2 py-1 text-[11px] font-medium normal-case tracking-normal text-slate-700 focus:outline-none focus:border-sky-400">
+                              <option>Semua Cabang</option>{cabangList.map((c) => (<option key={c}>{c}</option>))}
+                            </select>
+                          </th>
+                          <th className="px-5 pb-3"></th>
+                          <th className="px-5 pb-3 min-w-[120px]">
+                            <select value={ownerFilterJenis} onChange={(e) => setOwnerFilterJenis(e.target.value)} className="w-full border border-slate-200 bg-white rounded-md px-2 py-1 text-[11px] font-medium normal-case tracking-normal text-slate-700 focus:outline-none focus:border-sky-400">
+                              <option value="semua">Semua Jenis</option><option value="masuk">Pemasukan</option><option value="keluar">Pengeluaran</option>
+                            </select>
+                          </th>
+                          <th className="px-5 pb-3 min-w-[130px]">
+                            <select value={ownerFilterKategori} onChange={(e) => setOwnerFilterKategori(e.target.value)} className="w-full border border-slate-200 bg-white rounded-md px-2 py-1 text-[11px] font-medium normal-case tracking-normal text-slate-700 focus:outline-none focus:border-sky-400">
+                              <option>Semua Kategori</option>{ownerKategoriOptions.map((k) => (<option key={k}>{k}</option>))}
+                            </select>
+                          </th>
+                          <th className="px-5 pb-3"></th>
+                          <th className="px-5 pb-3"></th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
