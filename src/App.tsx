@@ -443,7 +443,8 @@ export default function App() {
   // ==========================================
   const [ownerNotes, setOwnerNotes] = useState(() => (isAdmin ? readLocalCache(LOCAL_KEYS.OwnerNotes) : []));
   const [ownerSubTab, setOwnerSubTab] = useState("ringkasan");
-  const [ownerReportMonth, setOwnerReportMonth] = useState(currentMonthStr());
+  // Bulan Laba Riil mengikuti filter Bulan di menu Laporan.
+  const ownerReportMonth = reportMonth;
   const emptyOwnerForm = { id: null, tanggal: todayStr(), cabang: "Semua Cabang", keterangan: "", jumlah: "", jenis: "keluar", kategori: "" };
   const [ownerForm, setOwnerForm] = useState(emptyOwnerForm);
 
@@ -1858,6 +1859,64 @@ svg text{font-size:14px !important}
               </table>
             </div>
 
+            {/* LABA BERSIH RIIL (dipindah dari Kas Owner) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-6">
+                  <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+                    <div className="text-sky-600 text-sm font-bold uppercase mb-3">Laba Kotor (Sebelum Gaji/Arus Kas)</div>
+                    <p className="text-3xl font-black text-slate-800">{formatRupiah(totalLabaKotorSemua)}</p>
+                  </div>
+                  <div className="bg-slate-800 rounded-2xl p-5 shadow-lg">
+                    <div className="text-sky-400 text-sm font-bold uppercase mb-3">Laba Bersih Riil (Semua Depot)</div>
+                    <p className="text-3xl font-black text-white">{formatRupiah(totalLabaRiilSemua)}</p>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6">
+                  <div className="p-5 border-b border-slate-200 bg-slate-50"><h3 className="font-black text-lg">Laba Bersih Riil per Depot - {ownerReportMonth}</h3></div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left">
+                      <thead className="bg-slate-100 border-b border-slate-200">
+                        <tr className="text-[11px] uppercase text-slate-600">
+                          <th className="px-4 py-3">Cabang</th>
+                          <th className="px-4 py-3">Pemasukan</th>
+                          <th className="px-4 py-3">Peng. Pegawai</th>
+                          <th className="px-4 py-3 bg-slate-200/50">Laba Kotor</th>
+                          <th className="px-4 py-3 text-red-600">Pengeluaran Kas</th>
+                          <th className="px-4 py-3 text-emerald-600">Pemasukan Kas</th>
+                          <th className="px-4 py-3 font-black">Laba Riil</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {realProfitByCabang.map((r) => (
+                          <tr key={r.cabang} className="hover:bg-slate-50">
+                            <td className="px-4 py-3 font-bold text-sky-600">{r.cabang}</td>
+                            <td className="px-4 py-3">{formatRupiah(r.pemasukan)}</td>
+                            <td className="px-4 py-3 text-red-500">{formatRupiah(r.pengeluaranPegawai)}</td>
+                            <td className="px-4 py-3 font-bold bg-slate-50">{formatRupiah(r.labaKotor)}</td>
+                            <td className="px-4 py-3 text-red-600">{formatRupiah(r.kasKeluar)}</td>
+                            <td className="px-4 py-3 text-emerald-600">{formatRupiah(r.kasMasuk)}</td>
+                            <td className="px-4 py-3 font-black text-slate-800">{formatRupiah(r.labaRiil)}</td>
+                          </tr>
+                        ))}
+                        {(generalKasKeluar > 0 || generalKasMasuk > 0) && (
+                          <tr className="bg-amber-50">
+                            <td className="px-4 py-3 font-bold text-amber-700" colSpan={4}>Biaya Umum (Semua Cabang)</td>
+                            <td className="px-4 py-3 text-red-600">{formatRupiah(generalKasKeluar)}</td>
+                            <td className="px-4 py-3 text-emerald-600">{formatRupiah(generalKasMasuk)}</td>
+                            <td className="px-4 py-3 font-black">{formatRupiah(generalKasMasuk - generalKasKeluar)}</td>
+                          </tr>
+                        )}
+                        <tr className="bg-slate-800 text-white font-black">
+                          <td className="px-4 py-3" colSpan={3}>TOTAL SEMUA DEPOT</td>
+                          <td className="px-4 py-3">{formatRupiah(totalLabaKotorSemua)}</td>
+                          <td className="px-4 py-3" colSpan={2}></td>
+                          <td className="px-4 py-3 text-sky-300">{formatRupiah(totalLabaRiilSemua)}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
             {/* ANALISA SUSUT & LOSS */}
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6">
               <div className="p-5 border-b border-slate-200 bg-slate-50">
@@ -1966,12 +2025,12 @@ svg text{font-size:14px !important}
             </div>
 
             <div className="flex gap-2 mb-6 flex-wrap">
-              <button onClick={() => setOwnerSubTab("ringkasan")} className={ownerSubTabClass(ownerSubTab === "ringkasan")}>Ringkasan & Saldo</button>
+              <button onClick={() => setOwnerSubTab("ringkasan")} className={ownerSubTabClass(ownerSubTab === "ringkasan")}>Saldo Rekening</button>
               <button onClick={() => setOwnerSubTab("aruskas")} className={ownerSubTabClass(ownerSubTab === "aruskas")}>Arus Kas</button>
               <button onClick={() => setOwnerSubTab("hutangpiutang")} className={ownerSubTabClass(ownerSubTab === "hutangpiutang")}>Hutang Piutang</button>
             </div>
 
-            {/* SUB TAB: RINGKASAN & SALDO */}
+            {/* SUB TAB: SALDO REKENING */}
             {ownerSubTab === "ringkasan" && (
               <div className="animate-in fade-in duration-300">
                 <div className="bg-slate-800 rounded-2xl p-6 shadow-lg mb-6 relative overflow-hidden">
@@ -1993,67 +2052,6 @@ svg text{font-size:14px !important}
                     </div>
                   </div>
                   <p className="text-[11px] text-slate-400 mt-4">Saldo dihitung otomatis dan real-time dari seluruh Penjualan, Pengeluaran, Arus Kas, dan Hutang/Piutang. Tidak perlu refresh halaman.</p>
-                </div>
-
-                <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 mb-6 flex flex-wrap gap-5 items-end">
-                  <div><label className={labelClass}>Bulan Laporan Laba Riil</label><input type="month" value={ownerReportMonth} onChange={(e) => setOwnerReportMonth(e.target.value)} className={inputClass} /></div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-6">
-                  <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-                    <div className="text-sky-600 text-sm font-bold uppercase mb-3">Laba Kotor (Sebelum Gaji/Arus Kas)</div>
-                    <p className="text-3xl font-black text-slate-800">{formatRupiah(totalLabaKotorSemua)}</p>
-                  </div>
-                  <div className="bg-slate-800 rounded-2xl p-5 shadow-lg">
-                    <div className="text-sky-400 text-sm font-bold uppercase mb-3">Laba Bersih Riil (Semua Depot)</div>
-                    <p className="text-3xl font-black text-white">{formatRupiah(totalLabaRiilSemua)}</p>
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6">
-                  <div className="p-5 border-b border-slate-200 bg-slate-50"><h3 className="font-black text-lg">Laba Bersih Riil per Depot - {ownerReportMonth}</h3></div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm text-left">
-                      <thead className="bg-slate-100 border-b border-slate-200">
-                        <tr className="text-[11px] uppercase text-slate-600">
-                          <th className="px-4 py-3">Cabang</th>
-                          <th className="px-4 py-3">Pemasukan</th>
-                          <th className="px-4 py-3">Peng. Pegawai</th>
-                          <th className="px-4 py-3 bg-slate-200/50">Laba Kotor</th>
-                          <th className="px-4 py-3 text-red-600">Pengeluaran Kas</th>
-                          <th className="px-4 py-3 text-emerald-600">Pemasukan Kas</th>
-                          <th className="px-4 py-3 font-black">Laba Riil</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {realProfitByCabang.map((r) => (
-                          <tr key={r.cabang} className="hover:bg-slate-50">
-                            <td className="px-4 py-3 font-bold text-sky-600">{r.cabang}</td>
-                            <td className="px-4 py-3">{formatRupiah(r.pemasukan)}</td>
-                            <td className="px-4 py-3 text-red-500">{formatRupiah(r.pengeluaranPegawai)}</td>
-                            <td className="px-4 py-3 font-bold bg-slate-50">{formatRupiah(r.labaKotor)}</td>
-                            <td className="px-4 py-3 text-red-600">{formatRupiah(r.kasKeluar)}</td>
-                            <td className="px-4 py-3 text-emerald-600">{formatRupiah(r.kasMasuk)}</td>
-                            <td className="px-4 py-3 font-black text-slate-800">{formatRupiah(r.labaRiil)}</td>
-                          </tr>
-                        ))}
-                        {(generalKasKeluar > 0 || generalKasMasuk > 0) && (
-                          <tr className="bg-amber-50">
-                            <td className="px-4 py-3 font-bold text-amber-700" colSpan={4}>Biaya Umum (Semua Cabang)</td>
-                            <td className="px-4 py-3 text-red-600">{formatRupiah(generalKasKeluar)}</td>
-                            <td className="px-4 py-3 text-emerald-600">{formatRupiah(generalKasMasuk)}</td>
-                            <td className="px-4 py-3 font-black">{formatRupiah(generalKasMasuk - generalKasKeluar)}</td>
-                          </tr>
-                        )}
-                        <tr className="bg-slate-800 text-white font-black">
-                          <td className="px-4 py-3" colSpan={3}>TOTAL SEMUA DEPOT</td>
-                          <td className="px-4 py-3">{formatRupiah(totalLabaKotorSemua)}</td>
-                          <td className="px-4 py-3" colSpan={2}></td>
-                          <td className="px-4 py-3 text-sky-300">{formatRupiah(totalLabaRiilSemua)}</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
                 </div>
               </div>
             )}
