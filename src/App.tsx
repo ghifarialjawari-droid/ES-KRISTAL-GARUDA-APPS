@@ -121,6 +121,9 @@ function compressImageFile(file, maxDimension = 640, quality = 0.4, targetMaxByt
 
 
 const KATEGORI_PENGELUARAN_OWNER = ["Gaji", "Operasional", "Tempat", "Modal Es", "Transport", "Marketing", "Overhead", "Bonus", "Admin", "Lain-lain"];
+// Kategori pengeluaran yang boleh dipakai akun Pegawai (tetap, tidak bisa ditambah).
+// Hanya Admin yang bisa menambah kategori baru.
+const KATEGORI_PEGAWAI = ["Transport", "Maintenance", "Marketing", "Overhead"];
 const KATEGORI_PEMASUKAN_OWNER = ["Pemasukan", "Tambahan Modal", "Bonus", "Lain-lain"];
 
 const getSafeDate = (val) => { 
@@ -447,15 +450,26 @@ export default function App() {
   const [ownerFilterDate, setOwnerFilterDate] = useState("");
   const [ownerFilterCabang, setOwnerFilterCabang] = useState("Semua Cabang");
   const [ownerFilterJenis, setOwnerFilterJenis] = useState("semua");
+  const [ownerFilterBulan, setOwnerFilterBulan] = useState("");
+  const [ownerFilterKategori, setOwnerFilterKategori] = useState("Semua Kategori");
+
+  // Daftar kategori untuk filter: gabungan kategori standar + kategori yang sudah pernah dipakai di data.
+  const ownerKategoriOptions = useMemo(() => {
+    const set = new Set([...KATEGORI_PENGELUARAN_OWNER, ...KATEGORI_PEMASUKAN_OWNER]);
+    ownerNotes.forEach((n) => { if (n.kategori) set.add(n.kategori); });
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [ownerNotes]);
 
   const filteredOwnerNotes = useMemo(() => {
     return ownerNotes.filter((n) => {
       const matchDate = !ownerFilterDate || getSafeDate(n.tanggal) === ownerFilterDate;
       const matchCabang = ownerFilterCabang === "Semua Cabang" || n.cabang === ownerFilterCabang;
       const matchJenis = ownerFilterJenis === "semua" || n.jenis === ownerFilterJenis;
-      return matchDate && matchCabang && matchJenis;
+      const matchBulan = !ownerFilterBulan || getSafeDate(n.tanggal).startsWith(ownerFilterBulan);
+      const matchKategori = ownerFilterKategori === "Semua Kategori" || normText(n.kategori) === normText(ownerFilterKategori);
+      return matchDate && matchCabang && matchJenis && matchBulan && matchKategori;
     });
-  }, [ownerNotes, ownerFilterDate, ownerFilterCabang, ownerFilterJenis]);
+  }, [ownerNotes, ownerFilterDate, ownerFilterCabang, ownerFilterJenis, ownerFilterBulan, ownerFilterKategori]);
 
   const filteredOwnerMasuk = filteredOwnerNotes.filter(n => n.jenis === "masuk").reduce((a,n)=>a+parseFloat(n.jumlah||0),0);
   const filteredOwnerKeluar = filteredOwnerNotes.filter(n => n.jenis === "keluar").reduce((a,n)=>a+parseFloat(n.jumlah||0),0);
@@ -712,6 +726,8 @@ export default function App() {
 
   const handleKategoriSelect = (val, form, setForm) => {
     if (val === "__new__") {
+      // Pegawai tidak boleh menambah kategori baru (hanya Admin).
+      if (!isAdmin) return;
       setDialog({ show: true, type: "prompt", msg: "Masukkan nama kategori baru:", title: "Kategori Baru",
         onConfirm: (name) => {
           if (name && name.trim()) {
@@ -1549,7 +1565,7 @@ svg text{font-size:14px !important}
                       </div>
                       <div><label className={labelClass}>Kategori</label>
                         <select value={expenseForm.kategori} onChange={(e) => handleKategoriSelect(e.target.value, expenseForm, setExpenseForm)} className={inputClass}>
-                          <option value="">Pilih...</option>{kategoriList.map((k) => (<option key={k} value={k}>{k}</option>))}<option value="__new__">+ Kategori Baru</option>
+                          <option value="">Pilih...</option>{(isAdmin ? kategoriList : KATEGORI_PEGAWAI).map((k) => (<option key={k} value={k}>{k}</option>))}{isAdmin && <option value="__new__">+ Kategori Baru</option>}
                         </select>
                       </div>
                       <div><label className={labelClass}>Nominal (Rp)</label><input type="number" value={expenseForm.jumlah} onChange={(e) => setExpenseForm({ ...expenseForm, jumlah: e.target.value })} className={inputClass} /></div>
@@ -1631,7 +1647,7 @@ svg text{font-size:14px !important}
                             <EditField label="Kategori">
                               <select value={inlineEdit.draft.kategori} onChange={(e) => setDraft({ kategori: e.target.value })} className={INLINE_INPUT}>
                                 <option value="">Pilih...</option>
-                                {[...new Set([...kategoriList, inlineEdit.draft.kategori].filter(Boolean))].map((k) => (<option key={k} value={k}>{k}</option>))}
+                                {[...new Set([...(isAdmin ? kategoriList : KATEGORI_PEGAWAI), inlineEdit.draft.kategori].filter(Boolean))].map((k) => (<option key={k} value={k}>{k}</option>))}
                               </select>
                             </EditField>
                             <EditField label="Nominal (Rp)"><input type="number" value={inlineEdit.draft.jumlah} onChange={(e) => setDraft({ jumlah: e.target.value })} className={INLINE_INPUT} /></EditField>
@@ -2085,7 +2101,8 @@ svg text{font-size:14px !important}
                   <div className="p-5 border-b border-slate-200 bg-slate-50 flex flex-wrap gap-4 items-end justify-between">
                     <h3 className="font-black text-lg">Riwayat Arus Kas</h3>
                     <div className="flex flex-wrap gap-3">
-                      <div><label className="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Tanggal</label><input type="date" value={ownerFilterDate} onChange={(e) => setOwnerFilterDate(e.target.value)} className="border-2 border-slate-200 rounded-lg px-3 py-1.5 text-xs font-medium" /></div>
+                      <div><label className="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Bulan</label><input type="month" value={ownerFilterBulan} onChange={(e) => { setOwnerFilterBulan(e.target.value); setOwnerFilterDate(""); }} className="border-2 border-slate-200 rounded-lg px-3 py-1.5 text-xs font-medium" /></div>
+                      <div><label className="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Tanggal</label><input type="date" value={ownerFilterDate} onChange={(e) => { setOwnerFilterDate(e.target.value); if (e.target.value) setOwnerFilterBulan(""); }} className="border-2 border-slate-200 rounded-lg px-3 py-1.5 text-xs font-medium" /></div>
                       <div><label className="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Depot</label>
                         <select value={ownerFilterCabang} onChange={(e) => setOwnerFilterCabang(e.target.value)} className="border-2 border-slate-200 rounded-lg px-3 py-1.5 text-xs font-medium">
                           <option>Semua Cabang</option>{cabangList.map((c) => (<option key={c}>{c}</option>))}
@@ -2096,8 +2113,13 @@ svg text{font-size:14px !important}
                           <option value="semua">Semua</option><option value="masuk">Pemasukan</option><option value="keluar">Pengeluaran</option>
                         </select>
                       </div>
-                      {(ownerFilterDate || ownerFilterCabang !== "Semua Cabang" || ownerFilterJenis !== "semua") && (
-                        <button onClick={() => { setOwnerFilterDate(""); setOwnerFilterCabang("Semua Cabang"); setOwnerFilterJenis("semua"); }} className="self-end text-xs font-bold text-slate-400 hover:text-red-500 px-2 py-1.5">Reset</button>
+                      <div><label className="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Kategori</label>
+                        <select value={ownerFilterKategori} onChange={(e) => setOwnerFilterKategori(e.target.value)} className="border-2 border-slate-200 rounded-lg px-3 py-1.5 text-xs font-medium">
+                          <option>Semua Kategori</option>{ownerKategoriOptions.map((k) => (<option key={k}>{k}</option>))}
+                        </select>
+                      </div>
+                      {(ownerFilterDate || ownerFilterBulan || ownerFilterCabang !== "Semua Cabang" || ownerFilterJenis !== "semua" || ownerFilterKategori !== "Semua Kategori") && (
+                        <button onClick={() => { setOwnerFilterDate(""); setOwnerFilterBulan(""); setOwnerFilterCabang("Semua Cabang"); setOwnerFilterJenis("semua"); setOwnerFilterKategori("Semua Kategori"); }} className="self-end text-xs font-bold text-slate-400 hover:text-red-500 px-2 py-1.5">Reset</button>
                       )}
                     </div>
                   </div>
